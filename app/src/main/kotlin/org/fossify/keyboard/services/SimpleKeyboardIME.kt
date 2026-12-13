@@ -227,7 +227,11 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
         inputTypeClassVariation = attribute.inputType and TYPE_MASK_VARIATION
         enterKeyType = attribute.imeOptions and (IME_MASK_ACTION or IME_FLAG_NO_ENTER_ACTION)
         noPersonalizedLearning = attribute.imeOptions and IME_FLAG_NO_PERSONALIZED_LEARNING != 0
-        chineseInput.finishComposing(null)
+        // Some apps, such as Shopee, restart the input of the same field while typing. Keep the
+        // composition then, or no reading could ever reach the candidate selection.
+        if (!restarting) {
+            chineseInput.finishComposing(null)
+        }
         updateChineseInput()
         keyboard = createNewKeyboard()
         keyboardView?.setKeyboard(keyboard!!)
@@ -265,7 +269,9 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
         chineseInput.isLearningAllowed = isLearningAllowed
         chineseInput.predictionsEnabled = config.isSmartInputOn(SmartInputFeature.PREDICTIONS, language)
         englishInput.isLearningAllowed = isLearningAllowed
-        chineseInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
+        // Fields that report no input type, as some apps' search boxes do, still take text.
+        val isTextField = inputTypeClass == TYPE_CLASS_TEXT || inputTypeClass == TYPE_NULL
+        chineseInput.isEnabledForField = isTextField && inputTypeClassVariation !in arrayOf(
             TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD
         )
     }

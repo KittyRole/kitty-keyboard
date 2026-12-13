@@ -54,6 +54,7 @@ import org.fossify.commons.extensions.beGoneIf
 import org.fossify.commons.extensions.beInvisibleIf
 import org.fossify.commons.extensions.beVisible
 import org.fossify.commons.extensions.beVisibleIf
+import org.fossify.commons.extensions.isVisible
 import org.fossify.commons.extensions.darkenColor
 import org.fossify.commons.extensions.getContrastColor
 import org.fossify.commons.extensions.getProperBackgroundColor
@@ -119,6 +120,7 @@ import org.fossify.keyboard.models.ClipsSectionLabel
 import org.fossify.keyboard.models.ListItem
 import java.util.Arrays
 import java.util.Locale
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.min
 
@@ -151,6 +153,7 @@ class MyKeyboardView @JvmOverloads constructor(
     private var mSpaceBarTextSize = 0
 
     private var mTextColor = 0
+    private var mComposition = ChineseComposition()
     private var mBackgroundColor = 0
     private var mKeyboardBackgroundColor = 0
     private var mPrimaryColor = 0
@@ -249,6 +252,7 @@ class MyKeyboardView @JvmOverloads constructor(
         private const val DEBOUNCE_TIME = 70
         private const val REPEAT_INTERVAL = 50 // ~20 keys per second
         private const val MAX_CANDIDATES = 60
+        private const val CANDIDATES_PANEL_COLUMNS = 4
 
         // The touch model for key probabilities, in key sizes.
         private const val MAX_HIT_AREA_GROWTH = 0.25f
@@ -384,6 +388,8 @@ class MyKeyboardView @JvmOverloads constructor(
             mToolbarHolder = toolbarHolder
             mClipboardManagerHolder = clipboardManagerHolder
             mEmojiPaletteHolder = emojiPaletteHolder
+            candidatesExpand.setOnClickListener { openCandidatesPanel() }
+            candidatesCollapse.setOnClickListener { candidatesPanelHolder.beGone() }
 
             voiceInputButton.setOnLongClickListener { context.toast(R.string.switch_to_voice_typing); true }
             voiceInputButton.setOnClickListener {
@@ -2060,10 +2066,12 @@ class MyKeyboardView @JvmOverloads constructor(
      */
     fun setComposition(composition: ChineseComposition) {
         val binding = keyboardViewBinding ?: return
+        mComposition = composition
         val itemsHolder = binding.candidatesItemsHolder
         itemsHolder.removeAllViews()
         if (composition == ChineseComposition()) {
             binding.candidatesHolder.beGone()
+            binding.candidatesPanelHolder.beGone()
             return
         }
 
@@ -2095,13 +2103,78 @@ class MyKeyboardView @JvmOverloads constructor(
         }
 
         binding.candidatesScroll.scrollTo(0, 0)
+        binding.candidatesExpand.applyColorFilter(mTextColor)
         binding.candidatesHolder.apply {
+            background = mKeyboardBackgroundColor.toDrawable()
+            beVisible()
+        }
+
+        if (binding.candidatesPanelHolder.isVisible()) {
+            openCandidatesPanel()
+        }
+    }
+
+    /** Shows every candidate of the composition in a grid over the keys, like the toolbar's expanded state. */
+    private fun openCandidatesPanel() {
+        val binding = keyboardViewBinding ?: return
+        val composition = mComposition
+        val candidates = (listOf(composition.text) + composition.candidates).filter { it.isNotEmpty() }.distinct()
+        if (candidates.isEmpty()) {
+            binding.candidatesPanelHolder.beGone()
+            return
+        }
+
+        binding.candidatesPanelReadings.apply {
+            text = composition.readings
+            setTextColor(mTextColor)
+        }
+        binding.candidatesCollapse.applyColorFilter(mTextColor)
+
+        val panelWidth = binding.root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val cellWidth = panelWidth.toFloat() / CANDIDATES_PANEL_COLUMNS
+        val rowHeight = resources.getDimensionPixelSize(R.dimen.toolbar_height)
+        val textSize = resources.getDimension(R.dimen.big_text_size)
+        val horizontalPadding = resources.getDimensionPixelSize(R.dimen.activity_margin)
+        val itemsHolder = binding.candidatesPanelItems
+        itemsHolder.removeAllViews()
+
+        var row: LinearLayout? = null
+        var usedColumns = 0
+        candidates.forEach { candidate ->
+            val view = createCandidateView(candidate, textSize, closesPanel = true)
+            val textWidth = view.paint.measureText(candidate) + 2 * horizontalPadding
+            val span = ceil(textWidth / cellWidth).toInt().coerceIn(1, CANDIDATES_PANEL_COLUMNS)
+            if (row == null || usedColumns + span > CANDIDATES_PANEL_COLUMNS) {
+                row?.let { fillRow(it, usedColumns) }
+                row = LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    weightSum = CANDIDATES_PANEL_COLUMNS.toFloat()
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, rowHeight)
+                }
+                itemsHolder.addView(row)
+                usedColumns = 0
+            }
+
+            view.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, span.toFloat())
+            row!!.addView(view)
+            usedColumns += span
+        }
+        row?.let { fillRow(it, usedColumns) }
+
+        binding.candidatesPanelScroll.scrollTo(0, 0)
+        binding.candidatesPanelHolder.apply {
             background = mKeyboardBackgroundColor.toDrawable()
             beVisible()
         }
     }
 
-    private fun createCandidateView(candidate: String, textSize: Float): TextView {
+    /** Stretches the last candidate of a [row] over the columns that are left. */
+    private fun fillRow(row: LinearLayout, usedColumns: Int) {
+        val last = row.getChildAt(row.childCount - 1) ?: return
+        (last.layoutParams as LinearLayout.LayoutParams).weight += CANDIDATES_PANEL_COLUMNS - usedColumns
+    }
+
+    private fun createCandidateView(candidate: String, textSize: Float, closesPanel: Boolean = false): TextView {
         val itemBackground = TypedValue().also {
             context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
         }.resourceId
@@ -2119,6 +2192,9 @@ class MyKeyboardView @JvmOverloads constructor(
             )
             setOnClickListener {
                 vibrateIfNeeded()
+                if (closesPanel) {
+                    keyboardViewBinding?.candidatesPanelHolder?.beGone()
+                }
                 mOnKeyboardActionListener?.onCandidateSelected(candidate)
             }
         }

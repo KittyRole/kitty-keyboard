@@ -71,4 +71,6 @@
     <string name="input_method_stroke">笔画</string>
     <string name="input_method_jyutping">粤拼</string>
     <string name="input_method_bopomofo">注音</string>
+    <string name="show_all_candidates">显示所有候选字</string>
+    <string name="hide_all_candidates">隐藏所有候选字</string>
 </resources>

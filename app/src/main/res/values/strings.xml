@@ -13,6 +13,8 @@
     <string name="clipboard_recent">Recent</string>
     <string name="clipboard_current">Current</string>
     <string name="clipboard_pinned">Pinned</string>
+    <string name="show_all_candidates">Show all candidates</string>
+    <string name="hide_all_candidates">Hide all candidates</string>
     <string name="add_new_item">Add a new item</string>
     <string name="manage_keyboard_languages">Manage keyboard languages</string>
     <string name="manage_clips">You can manage or add clips here for quick access.</string>
