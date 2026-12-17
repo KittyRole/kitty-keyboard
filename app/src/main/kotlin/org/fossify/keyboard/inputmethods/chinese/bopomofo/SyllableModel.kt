@@ -22,6 +22,9 @@ class SyllableModel(weights: Map<String, Double>) {
         totals.mapValues { it.value / sum }
     }
 
+    /** How common [reading] is, or null if it is not a known syllable. */
+    fun weightOf(reading: String): Double? = weightsByReading[reading]
+
     /**
      * The probability of each Bopomofo symbol being typed after [reading], the syllable being
      * typed without a tone. A symbol may continue the syllable, give it a tone, or start the next

@@ -12,15 +12,18 @@ import org.fossify.keyboard.inputmethods.chinese.core.UserSelections
  * Symbols are collected into a [BopomofoSyllable]. A tone key (or [onSpace] for the first tone)
  * completes the syllable and adds its reading to a [ReadingGrid], which is then walked to find the
  * most likely phrases. The cursor always stays at the end of the composition. Picked candidates
- * are remembered in [selections] and ranked first for their reading next time.
+ * are remembered in [selections] and ranked first for their reading next time. With [autocorrectEnabled], a
+ * completed syllable that has no phrases is replaced by its closest valid reading (see [SyllableCorrector]).
  */
 @Suppress("TooManyFunctions") // Implements ChineseEngine.
 class BopomofoEngine(
     baseModel: LanguageModel,
     private val syllableModel: SyllableModel? = null,
     private val selections: UserSelections? = null,
+    override var autocorrectEnabled: Boolean = false,
 ) : ChineseEngine {
     private val languageModel = selections?.let { UserSelectionLanguageModel(baseModel, it) } ?: baseModel
+    private val corrector = SyllableCorrector(languageModel::hasUnigrams) { syllableModel?.weightOf(it) }
     private val grid = ReadingGrid(languageModel)
     private val syllable = BopomofoSyllable()
     private var walkResult = grid.walk()
@@ -148,7 +151,8 @@ class BopomofoEngine(
     }
 
     private fun completeSyllable() {
-        val reading = syllable.reading
+        val typed = syllable.reading
+        val reading = (if (autocorrectEnabled) corrector.correct(typed) else null) ?: typed
         if (!languageModel.hasUnigrams(reading) || !grid.insertReading(reading)) {
             syllable.removeTone()
             return

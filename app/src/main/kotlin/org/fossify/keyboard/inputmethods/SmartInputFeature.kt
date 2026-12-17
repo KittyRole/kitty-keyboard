@@ -12,16 +12,17 @@ import org.fossify.keyboard.inputmethods.chinese.ChineseInputMethods
  * A smart input feature that can be turned on or off per keyboard language. [offKey] is the setting
  * holding the languages it is turned off for, so that it is on for newly added languages.
  */
-enum class SmartInputFeature(@StringRes val title: Int, val offKey: String) {
+enum class SmartInputFeature(@param:StringRes val title: Int, val offKey: String) {
     /** Next English words, and phrases likely to follow committed Chinese text. */
     PREDICTIONS(R.string.predictive_text, SMART_INPUT_PREDICTIONS_OFF) {
         override fun supports(language: Int) =
             language in ENGLISH_LANGUAGES || ChineseInputMethods.forLanguage(language) != null
     },
 
-    /** Correcting misspelled English words when a space or punctuation is typed. */
+    /** Correcting misspelled English words when a space or punctuation is typed, and mistyped Bopomofo syllables. */
     AUTOCORRECT(R.string.autocorrect, SMART_INPUT_AUTOCORRECT_OFF) {
-        override fun supports(language: Int) = language in ENGLISH_LANGUAGES
+        override fun supports(language: Int) =
+            language in ENGLISH_LANGUAGES || ChineseInputMethods.forLanguage(language)?.supportsAutocorrect == true
     },
 
     /** Remembering picked Chinese candidates and the English words typed. */

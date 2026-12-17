@@ -42,6 +42,11 @@ interface ChineseEngine {
 
     fun reset()
 
+    /** Whether mistyped input is fixed. Input methods that cannot correct ignore it. */
+    var autocorrectEnabled: Boolean
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") value) = Unit
+
     /** How likely each key is to be typed next, or null to leave the keys as they are. */
     fun keyProbabilities(): Map<Char, Float>? = null
 }

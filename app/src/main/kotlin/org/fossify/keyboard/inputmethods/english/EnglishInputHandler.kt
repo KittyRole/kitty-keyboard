@@ -7,6 +7,7 @@ import android.util.Log
 import android.view.inputmethod.InputConnection
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.keyboard.extensions.safeStorageContext
+import org.fossify.keyboard.inputmethods.SmartInputSettings
 import java.io.File
 import java.io.IOException
 
@@ -31,11 +32,9 @@ class EnglishInputHandler(
 
     /** False for fields where suggestions should not be shown, such as passwords. */
     var isEnabledForField = true
-    var autocorrectEnabled = true
-    var predictionsEnabled = true
 
-    /** False for fields that ask not to learn from what is typed, such as incognito tabs. */
-    var isLearningAllowed = true
+    /** The smart input features turned on for the active language. */
+    var settings = SmartInputSettings()
 
     private class Correction(val original: String, val corrected: String, val separator: String)
 
@@ -102,7 +101,7 @@ class EnglishInputHandler(
         val before = inputConnection.getTextBeforeCursor(CONTEXT_LENGTH, 0)?.toString().orEmpty()
         currentPrefix = before.takeLastWhile { it.isWordChar() }
         if (currentPrefix.isEmpty()) {
-            showSuggestions(if (predictionsEnabled) predictNext(words, before) else emptyList())
+            showSuggestions(if (settings.predictions) predictNext(words, before) else emptyList())
             setKeyProbabilities(null)
             return
         }
@@ -140,7 +139,7 @@ class EnglishInputHandler(
             return false
         }
 
-        val correction = if (autocorrectEnabled && shouldCorrect(words, word, before)) {
+        val correction = if (settings.autocorrect && shouldCorrect(words, word, before)) {
             words.corrections(word, limit = 1).firstOrNull()
         } else {
             null
@@ -174,7 +173,7 @@ class EnglishInputHandler(
         inputConnection.commitText(correction.original, 1)
         inputConnection.endBatchEdit()
         // The user meant this word, so stop correcting it.
-        history?.takeIf { isLearningAllowed }?.learnWord(correction.original)
+        history?.takeIf { settings.learning }?.learnWord(correction.original)
         return true
     }
 
@@ -220,7 +219,7 @@ class EnglishInputHandler(
     }
 
     private fun learn(textBeforeWord: String, word: String) {
-        val history = history?.takeIf { isLearningAllowed } ?: return
+        val history = history?.takeIf { settings.learning } ?: return
         val previous = textBeforeWord.trimEnd(' ').takeLastWhile { it.isWordChar() }
         // Only learn word pairs inside a sentence, separated by a single space.
         val endsWithOneSpace = textBeforeWord.endsWith(' ') && !textBeforeWord.dropLast(1).endsWith(' ')

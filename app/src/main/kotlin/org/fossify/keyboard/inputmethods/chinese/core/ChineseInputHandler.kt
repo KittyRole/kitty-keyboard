@@ -8,6 +8,7 @@ import android.view.inputmethod.InputConnection
 import org.fossify.commons.helpers.ensureBackgroundThread
 import org.fossify.keyboard.extensions.safeStorageContext
 import org.fossify.keyboard.helpers.MyKeyboard
+import org.fossify.keyboard.inputmethods.SmartInputSettings
 import java.io.File
 import java.io.IOException
 
@@ -16,7 +17,7 @@ import java.io.IOException
  * composition is not sent to the editor until it is committed: it is reported through
  * [showComposition] to be shown above the keys. After a commit, the candidates are predictions of
  * what may follow, from [AssociatedPhrases]. Picked candidates are kept in [UserSelections], saved
- * on the device, unless [isLearningAllowed] is false.
+ * on the device, unless learning is off in [settings].
  */
 class ChineseInputHandler(
     private val showComposition: (ChineseComposition) -> Unit,
@@ -40,15 +41,13 @@ class ChineseInputHandler(
             setKeyProbabilities(keyProbabilities)
         }
 
-    /** False for fields that ask not to learn from what is typed, such as incognito tabs. */
-    var isLearningAllowed = true
+    /** The smart input features turned on for the active language. */
+    var settings = SmartInputSettings()
         set(value) {
             field = value
-            selections?.isLearning = value
+            selections?.isLearning = value.learning
+            engine?.autocorrectEnabled = value.autocorrect
         }
-
-    /** False to not suggest what may follow committed text. */
-    var predictionsEnabled = true
 
     val isComposing: Boolean
         get() = engine?.isComposing == true
@@ -95,9 +94,9 @@ class ChineseInputHandler(
 
             Handler(Looper.getMainLooper()).post {
                 if (loadedEngine != null && activeSpec == spec) {
-                    engine = loadedEngine
+                    engine = loadedEngine.also { it.autocorrectEnabled = settings.autocorrect }
                     associatedPhrases = associated
-                    selections = loadedSelections.also { it.isLearning = isLearningAllowed }
+                    selections = loadedSelections.also { it.isLearning = settings.learning }
                     setKeyProbabilities(keyProbabilities)
                 }
             }
@@ -211,7 +210,7 @@ class ChineseInputHandler(
     }
 
     private fun showPredictions(committedText: String) {
-        val predictions = associatedPhrases?.takeIf { predictionsEnabled }?.predict(committedText).orEmpty()
+        val predictions = associatedPhrases?.takeIf { settings.predictions }?.predict(committedText).orEmpty()
         if (predictions.isEmpty()) {
             clearCandidates()
         } else {

@@ -31,7 +31,12 @@ object ChineseInputMethods {
     const val BOPOMOFO_SYLLABLES_PATH = "$ROOT/$TAIWAN/bopomofo/syllables.txt"
     const val TAIWAN_ASSOCIATED_PATH = "$ROOT/$TAIWAN/associated.txt"
 
-    private val bopomofo = ChineseInputSpec("Bopomofo", TAIWAN_ASSOCIATED_PATH, "bopomofo") { assets, selections ->
+    private val bopomofo = ChineseInputSpec(
+        "Bopomofo",
+        TAIWAN_ASSOCIATED_PATH,
+        "bopomofo",
+        supportsAutocorrect = true,
+    ) { assets, selections ->
         val lexicon = Lexicon.fromStream(assets.open(BOPOMOFO_LEXICON_PATH))
         val syllables = runCatching { SyllableModel.fromStream(assets.open(BOPOMOFO_SYLLABLES_PATH)) }.getOrNull()
         BopomofoEngine(lexicon, syllables, selections)

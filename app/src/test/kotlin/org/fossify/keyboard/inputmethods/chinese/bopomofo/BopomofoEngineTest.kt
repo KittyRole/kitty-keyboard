@@ -53,6 +53,13 @@ class BopomofoEngineTest {
     }
 
     @Test
+    fun autocorrectFixesInvalidSyllable() {
+        val correcting = BopomofoEngine(realLexicon, autocorrectEnabled = true)
+        "ㄅㄧㄤˋ".forEach { correcting.onKey(it) }
+        assertEquals("ㄅㄧㄢˋ", correcting.composingReadings)
+    }
+
+    @Test
     fun symbolThatCannotContinueStartsANewSyllable() {
         type("ㄨㄨ")
         assertEquals("ㄨ ㄨ", engine.composingReadings)

@@ -50,6 +50,7 @@ import androidx.autofill.inline.common.ViewStyle
 import androidx.autofill.inline.v1.InlineSuggestionUi
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.drawable.toBitmap
+import androidx.core.util.TypedValueCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat.Type
@@ -141,7 +142,7 @@ import org.fossify.keyboard.helpers.SHOW_NUMBERS_ROW
 import org.fossify.keyboard.helpers.ShiftState
 import org.fossify.keyboard.helpers.VOICE_INPUT_METHOD
 import org.fossify.keyboard.helpers.cachedVNTelexData
-import org.fossify.keyboard.inputmethods.SmartInputFeature
+import org.fossify.keyboard.inputmethods.SmartInputSettings
 import org.fossify.keyboard.inputmethods.chinese.ChineseInputMethods
 import org.fossify.keyboard.inputmethods.chinese.core.ChineseInputHandler
 import org.fossify.keyboard.inputmethods.chinese.core.ChineseInputSpec
@@ -251,8 +252,8 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
     private fun updateChineseInput() {
         val language = config.keyboardLanguage
         englishInput.setLanguageActive(this, language in ENGLISH_LANGUAGES)
-        englishInput.autocorrectEnabled = config.isSmartInputOn(SmartInputFeature.AUTOCORRECT, language)
-        englishInput.predictionsEnabled = config.isSmartInputOn(SmartInputFeature.PREDICTIONS, language)
+        val settings = SmartInputSettings.from(config, language, isLearningAllowedByField = !noPersonalizedLearning)
+        englishInput.settings = settings
         englishInput.isEnabledForField = inputTypeClass == TYPE_CLASS_TEXT && inputTypeClassVariation !in arrayOf(
             TYPE_TEXT_VARIATION_PASSWORD, TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, TYPE_TEXT_VARIATION_WEB_PASSWORD,
             TYPE_TEXT_VARIATION_URI, TYPE_TEXT_VARIATION_EMAIL_ADDRESS, TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
@@ -265,10 +266,7 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
             activeChineseSpec = spec
         }
         chineseInput.setInputMethod(this, spec)
-        val isLearningAllowed = config.isSmartInputOn(SmartInputFeature.LEARNING, language) && !noPersonalizedLearning
-        chineseInput.isLearningAllowed = isLearningAllowed
-        chineseInput.predictionsEnabled = config.isSmartInputOn(SmartInputFeature.PREDICTIONS, language)
-        englishInput.isLearningAllowed = isLearningAllowed
+        chineseInput.settings = settings
         // Fields that report no input type, as some apps' search boxes do, still take text.
         val isTextField = inputTypeClass == TYPE_CLASS_TEXT || inputTypeClass == TYPE_NULL
         chineseInput.isEnabledForField = isTextField && inputTypeClassVariation !in arrayOf(
@@ -714,7 +712,8 @@ class SimpleKeyboardIME : InputMethodService(), OnKeyboardActionListener, Shared
         val verticalPadding = resources.getDimensionPixelSize(R.dimen.small_margin)
         val horizontalPadding = resources.getDimensionPixelSize(R.dimen.activity_margin)
 
-        val textSize = resources.getDimension(R.dimen.label_text_size) / resources.displayMetrics.scaledDensity
+        val labelTextSize = resources.getDimension(R.dimen.label_text_size)
+        val textSize = TypedValueCompat.pxToSp(labelTextSize, resources.displayMetrics)
 
         val rippleBg = resources.getDrawable(R.drawable.clipboard_background, theme) as RippleDrawable
         val layerDrawable = rippleBg.findDrawableByLayerId(R.id.clipboard_background_holder) as LayerDrawable
