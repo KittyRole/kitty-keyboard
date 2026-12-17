@@ -781,7 +781,7 @@ class MyKeyboardView @JvmOverloads constructor(
                         ShiftState.ON_ONE_CHAR -> R.drawable.ic_caps_vector
                         else -> R.drawable.ic_caps_underlined_vector
                     }
-                    key.icon = resources.getDrawable(drawableId)
+                    key.icon = resources.getDrawable(drawableId, context.theme)
                 }
 
                 if (code == KEYCODE_ENTER) {
@@ -1258,10 +1258,8 @@ class MyKeyboardView @JvmOverloads constructor(
             key.x + key.width, key.y + key.height
         )
         onBufferDraw()
-        invalidate(
-            key.x, key.y,
-            key.x + key.width, key.y + key.height
-        )
+        // Dirty rectangles are ignored with hardware acceleration since API 21, so redraw the whole view.
+        invalidate()
     }
 
     private fun openPopupIfRequired(me: MotionEvent): Boolean {
